@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>PIXEL GEO QUEST PRO</title>
+
+<style>
+body{
+    margin:0;
+    background:black;
+    color:#00ffcc;
+    font-family:Courier New;
+    text-align:center;
+}
+
+.mobile{font-size:24px;}
+.notebook{font-size:34px;}
+
+#intro{
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:25px;
+}
+
+#game{
+    display:none;
+    max-width:1100px;
+    margin:auto;
+    border:3px solid #00ffcc;
+    padding:30px;
+}
+
+.status{
+    display:flex;
+    justify-content:space-around;
+    flex-wrap:wrap;
+    color:#ffff00;
+}
+
+#pergunta{
+    font-size:1.3em;
+    line-height:1.6;
+    margin:25px auto;
+    max-width:900px;
+    min-height:120px;
+}
+
+#visual{
+    width:100%;
+    max-width:500px;
+    height:200px;
+    margin:20px auto;
+    border:2px solid #00ffcc;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.pixel-map{
+    display:grid;
+    grid-template-columns:repeat(20,1fr);
+    width:100%;
+    height:100%;
+}
+.pixel-map div{background:#111;}
+.pixel-map div.on{background:#00ffcc;}
+
+.regua{
+    width:90%;
+    height:40px;
+    border-top:4px solid #00ffcc;
+    position:relative;
+}
+.regua::after{
+    content:"0     5     10     15     20 km";
+    position:absolute;
+    top:20px;
+    left:0;
+    font-size:0.8em;
+}
+
+button{
+    padding:18px 30px;
+    font-size:1em;
+    background:#00ffcc;
+    border:none;
+    cursor:pointer;
+    margin:10px;
+}
+
+input{
+    padding:14px;
+    font-size:1em;
+    width:160px;
+    text-align:center;
+}
+</style>
+</head>
+
+<body>
+
+<div id="intro">
+<h1>🎮 PIXEL GEO QUEST PRO</h1>
+
+<select id="console">
+<option value="mobile">📱 Mobile</option>
+<option value="notebook">💻 Notebook</option>
+</select>
+
+<button onclick="startGame()">NEW GAME</button>
+</div>
+
+<div id="game">
+
+<h2 id="fase"></h2>
+
+<div class="status">
+<span>⏱️ <span id="tempo">0</span>s</span>
+<span>💀 <span id="mortes">0</span></span>
+<span>❌ <span id="erros">0</span></span>
+<span id="vidas"></span>
+</div>
+
+<p id="pergunta"></p>
+<div id="visual"></div>
+<div id="respostas"></div>
+
+</div>
+
+<audio id="somAcerto" src="acerto.mp3"></audio>
+<audio id="somErro" src="erro.mp3"></audio>
+<audio id="somGameOver" src="gameover.mp3"></audio>
+
+<script>
+
+let tempo=0, intervalo;
+let indice=0, erros=0, vidas=1, mortes=0, streak=0;
+
+let somAcerto, somErro, somGameOver;
+
+function startGame(){
+
+    somAcerto=document.getElementById("somAcerto");
+    somErro=document.getElementById("somErro");
+    somGameOver=document.getElementById("somGameOver");
+
+    somAcerto.play().then(()=>somAcerto.pause()).catch(()=>{});
+
+    let tipo=document.getElementById("console").value;
+    document.body.classList.add(tipo);
+
+    document.getElementById("intro").style.display="none";
+    document.getElementById("game").style.display="block";
+
+    intervalo=setInterval(()=>{
+        tempo++;
+        document.getElementById("tempo").innerText=tempo;
+    },1000);
+
+    carregar();
+}
+
+/* PERGUNTAS (30) */
+const perguntas = [/* mesmas perguntas já usadas */
+{p:"Todo mapa é uma redução. Para representar o planeta inteiro (Mapa-Múndi) em uma folha, usamos qual escala?",op:["Grande","Pequena"],r:"Pequena"},
+{p:"Ao utilizarmos uma escala pequena para representar grandes áreas, o nível de detalhamento da superfície será:",op:["Reduzido","Elevado"],r:"Reduzido"},
+{p:"Se um arquiteto precisa projetar a reforma de uma escola com detalhes das salas, ele deve usar uma escala:",op:["Grande","Pequena"],r:"Grande"},
+{p:"Qual das escalas abaixo é a mais \"ampliada\", permitindo enxergar detalhes de uma praça ou rua?",op:["1:100","1:1.000.000"],r:"1:100"},
+{p:"Na cartografia, a relação matemática entre a distância no mapa e a distância real no terreno chama-se:",op:["Legenda","Escala"],r:"Escala"},
+{p:"Quanto maior for o denominador de uma escala (ex: 1:20.000.000), a área representada será:",op:["Maior","Menor"],r:"Maior"},
+{p:"A escala indica quantas vezes a realidade precisou ser ________ para caber no papel ou na tela.",op:["Reduzida","Aumentada"],r:"Reduzida"},
+{p:"Além da escala e do título, qual elemento explica o significado dos símbolos e cores de um mapa?",op:["Escala","Legenda"],r:"Legenda"},
+{p:"Qual instrumento cartográfico é essencial para indicar a direção (Norte, Sul, Leste, Oeste) em um mapa?",op:["Bússola","Régua"],r:"Bússola"},
+{p:"A escala que se assemelha a uma régua desenhada no mapa, facilitando a medição direta, é a escala:",op:["Numérica","Gráfica"],r:"Gráfica"},
+
+{p:"Em um mapa de escala 1:700.000, cada 1 cm medido no papel corresponde a quantos quilômetros reais?",tipo:"input",r:"7"},
+{p:"Se a distância entre duas cidades em um mapa de 1:4.500.000 é de 1 cm, a distância real entre elas é:",tipo:"input",r:"45"},
+{p:"Cortando os cinco zeros da escala 1:900.000 para converter cm em km, qual o valor de 1 cm no terreno?",tipo:"input",r:"9"},
+{p:"Em uma escala de 1:500.000, se a régua marcar 2 cm entre dois pontos, qual a distância real em km?",tipo:"input",r:"10"},
+{p:"Um mapa com escala 1:1.000.000 representa cada 1 cm como sendo quantos quilômetros na realidade?",tipo:"input",r:"10"},
+{p:"Se um aluno mede 4 cm em um mapa de escala 1:250.000, quantos km ele percorrerá na vida real?",tipo:"input",r:"10"},
+{p:"Em um mapa regional de escala 1:2.000.000, a distância real de 1 cm equivale a:",tipo:"input",r:"20"},
+{p:"Na escala de 1:100.000, muito comum em mapas topográficos, 1 cm representa exatamente:",tipo:"input",r:"1"},
+{p:"Se a distância no mapa é de 3 cm e a escala é 1:800.000, a distância real em km é:",tipo:"input",r:"24"},
+{p:"Para representar uma estrada de 50 km em um mapa onde 1 cm vale 5 km, quantos cm terá a linha no papel?",tipo:"input",r:"10"},
+
+{p:"Uma cidade que tem 15 km de extensão aparecerá com quantos cm em um mapa de escala 1:150.000?",tipo:"input",r:"10"},
+{p:"No \"Zoom In\" do Google Maps para ver o telhado de uma casa, você está mudando para uma escala:",op:["Grande","Pequena"],r:"Grande"},
+{p:"Qual escala é menor (ou seja, a que mais reduziu a realidade para caber no papel)?",op:["1:2.000","1:20.000"],r:"1:20.000"},
+{p:"Se um drone mapeia uma fazenda e mostra cada árvore com clareza, o arquivo final desse mapeamento possui uma escala:",op:["Grande","Pequena"],r:"Grande"},
+{p:"Para representar detalhes do bairro Gasparini, preciso de mais precisão. Devo escolher 1:5.000 ou 1:500.000?",op:["1:5.000","1:500.000"],r:"1:5.000"},
+{p:"\"Quanto menor o denominador, maior a escala e maior o detalhe\". Essa afirmação é verdadeira (1) ou falsa (0)?",tipo:"input",r:"1"},
+{p:"Se 1 cm no mapa equivale a 50 km reais, qual é o denominador dessa escala? (Dica: acrescente 5 zeros)",tipo:"input",r:"5000000"},
+{p:"Em Bauru, se um mapa de escala 1:10.000 mostra uma quadra com 1 cm, o tamanho real dessa quadra em metros é:",tipo:"input",r:"100"},
+{p:"Se dobrarmos o tamanho do papel mas mantivermos a área real representada, a escala resultante será:",op:["Maior","Menor"],r:"Maior"},
+{p:"Qual tipo de escala representa um país inteiro, porém com quase nenhum detalhe das ruas?",op:["Grande","Pequena"],r:"Pequena"}
+];
+
+function atualizarVisual(pergunta){
+    let v=document.getElementById("visual");
+    v.innerHTML="";
+
+    if(pergunta.tipo==="input"){
+        let r=document.createElement("div");
+        r.className="regua";
+        v.appendChild(r);
+        return;
+    }
+
+    let mapa=document.createElement("div");
+    mapa.className="pixel-map";
+
+    for(let i=0;i<400;i++){
+        let p=document.createElement("div");
+        if(pergunta.r==="Grande"){
+            if(Math.random()>0.5) p.classList.add("on");
+        }else{
+            if(Math.random()>0.9) p.classList.add("on");
+        }
+        mapa.appendChild(p);
+    }
+
+    v.appendChild(mapa);
+}
+
+function carregar(){
+
+    if(indice >= perguntas.length){
+
+        clearInterval(intervalo);
+
+        document.body.innerHTML = `
+        <div style="color:#00ffcc; margin-top:80px; font-size:28px;">
+        🎉 PARABÉNS!<br><br>
+        ⏱️ ${tempo}s<br>
+        💀 ${mortes}<br>
+        ❌ ${erros}<br><br>
+
+        <input id="nome" placeholder="Seu nome"><br><br>
+        <button onclick="salvarRanking()">SALVAR</button>
+
+        <div id="ranking"></div>
+
+        <button onclick="location.reload()">JOGAR NOVAMENTE</button>
+        </div>`;
+
+        mostrarRanking();
+        return;
+    }
+
+    let atual=perguntas[indice];
+
+    document.getElementById("fase").innerText="QUESTÃO "+(indice+1)+" / 30";
+    document.getElementById("vidas").innerText="❤️".repeat(vidas);
+    document.getElementById("mortes").innerText=mortes;
+    document.getElementById("erros").innerText=erros;
+
+    document.getElementById("pergunta").innerText=atual.p;
+
+    atualizarVisual(atual);
+
+    let area=document.getElementById("respostas");
+    area.innerHTML="";
+
+    if(!atual.tipo){
+        atual.op.forEach(op=>{
+            let b=document.createElement("button");
+            b.innerText=op;
+            b.onclick=()=>verificar(op);
+            area.appendChild(b);
+        });
+    }else{
+        area.innerHTML=`<input id="resp"><button onclick="verificar()">OK</button>`;
+    }
+}
+
+function verificar(valor){
+
+    let atual=perguntas[indice];
+
+    if(atual.tipo==="input"){
+        valor=document.getElementById("resp").value.trim();
+    }
+
+    if(valor==atual.r){
+
+        somAcerto.currentTime=0;
+        somAcerto.play();
+
+        streak++;
+        if(streak===3){
+            vidas++;
+            streak=0;
+        }
+
+        indice++;
+        carregar();
+
+    }else{
+
+        somErro.currentTime=0;
+        somErro.play();
+
+        erros++;
+        streak=0;
+
+        if(vidas>0){
+            vidas--;
+        }else{
+            somGameOver.currentTime=0;
+            somGameOver.play();
+
+            mortes++;
+            vidas=1;
+            indice=0;
+        }
+
+        carregar();
+    }
+}
+
+function calcularScore(){
+    return tempo + (mortes*30) + (erros*10);
+}
+
+function salvarRanking(){
+
+    let nome=document.getElementById("nome").value || "Anônimo";
+    let ranking=JSON.parse(localStorage.getItem("rankingGeo"))||[];
+
+    ranking.push({nome,tempo,mortes,erros,score:calcularScore()});
+    ranking.sort((a,b)=>a.score-b.score);
+    ranking=ranking.slice(0,5);
+
+    localStorage.setItem("rankingGeo",JSON.stringify(ranking));
+    mostrarRanking();
+}
+
+function mostrarRanking(){
+
+    let ranking=JSON.parse(localStorage.getItem("rankingGeo"))||[];
+    let html="<h3>🏆 RANKING</h3>";
+
+    ranking.forEach((r,i)=>{
+        html+=`${i+1}º - ${r.nome} (${r.tempo}s | 💀${r.mortes} | ❌${r.erros})<br>`;
+    });
+
+    document.getElementById("ranking").innerHTML=html;
+}
+
+</script>
+
+</body>
+</html>
